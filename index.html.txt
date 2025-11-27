@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自我練習系統</title>
+    
+    <!-- 1. 引入 Tailwind CSS (樣式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 引入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 3. 引入 Babel (讓瀏覽器看懂 React 語法) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { font-family: "Microsoft JhengHei", "Heiti TC", sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 selection:bg-blue-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // --- 簡易圖示組件 (取代 lucide-react 以便單檔執行) ---
+        const Icon = ({ path, color = "currentColor", className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            BookOpen: (props) => <Icon {...props} path={<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></>} />,
+            CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />,
+            XCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></>} />,
+            ChevronLeft: (props) => <Icon {...props} path={<polyline points="15 18 9 12 15 6"/>} />,
+            ChevronRight: (props) => <Icon {...props} path={<polyline points="9 18 15 12 9 6"/>} />,
+            RefreshCcw: (props) => <Icon {...props} path={<><path d="M3 2v6h6"/><path d="M21 12A9 9 0 0 0 6 5.3L3 8"/><path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/></>} />,
+            Trophy: (props) => <Icon {...props} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17"/><path d="M14 14.66V17"/><path d="M18 22H6v-3.33a4 4 0 0 1 1-2.91 4.54 4.54 0 0 1 2.22-4.11l.92-.47a4.91 4.91 0 0 1 4.86 0l.92.47a4.54 4.54 0 0 1 2.22 4.11V22z"/></>} />,
+            List: (props) => <Icon {...props} path={<><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></>} />,
+        };
+
+        // --- 完整題庫資料 ---
+        const INITIAL_QUESTIONS = [
+          // --- 是非題 ---
+          { id: 1, type: 'boolean', category: '佛教儀制', question: '「威儀乃無言之身教，堪發有情之信」，而佛門三千威儀、八萬細行皆不出行住坐臥四者，所謂行如風、立如松、坐如鐘、臥如弓，此為行者日常舉止應遵循的儀則。', answer: 'O' },
+          { id: 2, type: 'boolean', category: '佛學教理', question: '十二因緣就事上而言，稱為三世十二因緣；就理上而言，隨一念心起，便具十二因緣，稱為一念十二因緣。', answer: 'O' },
+          { id: 3, type: 'boolean', category: '禪定修持', question: '七周緣慈的功德妙用在於，能改善人際關係、對治自己的瞋心，日久功深後能入慈心三昧。', answer: 'O' },
+          { id: 4, type: 'boolean', category: '戒律精神', question: '大乘戒由戒相回歸「戒體」，此「戒體」是指不生不滅的這念心，時刻觀心返照，直接了當在起心動念處修，持守心戒。', answer: 'O' },
+          { id: 5, type: 'boolean', category: '戒律精神', question: '世尊入涅槃時囑咐後世弟子當「以戒為師」，消極的持戒僅是自利，積極的持戒是自利利他之菩薩行。', answer: 'O' },
+          { id: 6, type: 'boolean', category: '佛學教理', question: '修習四無量心能使菩提心增長，是小乘聖者修習的主要法門。', answer: 'X' },
+          { id: 7, type: 'boolean', category: '佛學教理', question: '根、塵、識相接「觸」所生的感「受」，有三種感受：樂受、苦受、不苦不樂受。', answer: 'O' },
+          { id: 8, type: 'boolean', category: '佛學教理', question: '《法華經》云：「以飲食、衣服、醫藥、臥具四事供養三寶，為法供養；若能如法修行者，名為事供養」。', answer: 'X' },
+          { id: 9, type: 'boolean', category: '佛學教理', question: '菩薩於因地中勤行精進，發四弘誓願、修四無量心、四攝法、六波羅蜜等，自覺化他，歷證十行、十地、十住、十回向等五十二階位，最後福慧圓滿終而成就萬德莊嚴佛果。', answer: 'X' },
+          { id: 10, type: 'boolean', category: '佛學教理', question: '般若分三種，由文字般若明白佛法之理；由觀照般若，依理起修；最後契入實相般若，即是通往菩提涅槃，常樂我淨，畢竟解脫之路。', answer: 'O' },
+          { id: 11, type: 'boolean', category: '佛學教理', question: '六入是指：眼、耳、鼻、舌、身、意。因色、聲、香、味、觸、法六塵，由此六處而入。故胎兒在母體內，六根逐漸完備的階段，稱為六入。', answer: 'O' },
+          { id: 12, type: 'boolean', category: '精進波羅蜜', question: '精進有二種層面：每天誦經、念佛、拜佛、做善事等，於事相上勤勉用功，是為事精進。若依心起修，全修在性，直截根源，安住實相，寂然無為，是為理精進。', answer: 'O' },
+          { id: 13, type: 'boolean', category: '佛學教理', question: '愛：癡暗義。闇鈍之心，無照察諸法事理之慧，不能了知善惡因果，是貪瞋癡等煩惱的通稱。', answer: 'X' },
+          { id: 14, type: 'boolean', category: '佛教歷史', question: '釋迦牟尼佛入滅前，曾囑咐觀世音菩薩於彌勒佛降生前留住世間教化六道眾生。', answer: 'X' },
+          { id: 15, type: 'boolean', category: '普賢十大願', question: '除了口讚如來功德，身亦當仿效如來，廣行六度萬行，進而達到心無所著。如《四十二章》經云：「行無行行，言無言言，修無修修」，這念心始終保持如如不動、了了常知，深契稱讚如來之真義。', answer: 'O' },
+          { id: 16, type: 'boolean', category: '佛學教理', question: '初學佛時煩惱未斷，須刻意降伏，不令生起，此是為「信忍」。', answer: 'X' },
+          { id: 17, type: 'boolean', category: '佛學教理', question: '經云：「方便有多門，歸元無二路。」四大菩薩所發誓願、度眾法門各有不同，但皆以上求佛道、下化眾生為宗趣，以身行道，在利他中完成自利，圓滿菩提。', answer: 'O' },
+          { id: 18, type: 'boolean', category: '戒律精神', question: '戒有大、小乘戒之分，小乘戒重戒相，持「身」不犯，大乘戒以心為本，制「心」不犯。', answer: 'O' },
+          { id: 19, type: 'boolean', category: '普賢十大願', question: '「請佛住世」的究竟義為，這念心清明做主，即是自性佛住世。', answer: 'O' },
+          { id: 20, type: 'boolean', category: '普賢十大願', question: '菩薩誓度無邊眾生，不論何種根機、種性，皆能隨順承事、供養，隨其所需，樂施一切，並隨機轉化眾生之煩惱，令趣向佛道，名為「恆順眾生」。', answer: 'O' },
+          { id: 21, type: 'boolean', category: '佛學教理', question: '《楞嚴經》云：「因戒生定，因定發慧，是則名為三無漏學」。', answer: 'O' },
+          { id: 22, type: 'boolean', category: '佛號釋義', question: '「覺」具有覺性、覺察、覺照、覺悟之含意。', answer: 'O' },
+          { id: 23, type: 'boolean', category: '佛號釋義', question: '「覺」的層次：自覺、覺他、覺行圓滿。', answer: 'O' },
+          { id: 24, type: 'boolean', category: '禪定修持', question: '走火入魔：走火是心理狀態；入魔是生理狀態。', answer: 'X' },
+          { id: 25, type: 'boolean', category: '禪定修持', question: '打坐時四種病態：妄想、昏沈、無聊、惺惺寂寂。', answer: 'X' },
+          { id: 26, type: 'boolean', category: '禪定修持', question: '世間禪如通凡通聖之四禪八定；出世間禪則如二乘所修之滅受想定、菩薩所修之種種大乘禪定等。禪宗祖祖相傳，以心印心，見性成佛，直契中道實相，故稱祖師禪。', answer: 'O' },
+          { id: 27, type: 'boolean', category: '禪定修持', question: '打坐時之無記有兩種：空亡無記、獨頭無記。', answer: 'O' },
+          { id: 28, type: 'boolean', category: '佛學教理', question: '涅槃有四種：有餘涅槃、無餘涅槃、無住涅槃、自性清淨涅槃，其中無住涅槃是小乘的最高涅槃境界。', answer: 'X' },
+          { id: 29, type: 'boolean', category: '禪定修持', question: '古德云：若人靜坐一須臾，勝造恆沙七寶塔；寶塔畢竟化為塵，一念心成正覺。', answer: 'X' },
+          { id: 30, type: 'boolean', category: '六度波羅蜜', question: '六波羅蜜中，前五度如足；精進波羅蜜如目。', answer: 'X' },
+          { id: 31, type: 'boolean', category: '佛教歷史', question: '三千年前，釋迦牟尼佛在菩提樹下，夜睹明星，廓然澄清，契悟實相，說言：「奇哉！奇哉！一切大地眾生皆有如來智慧德相，只因妄想執著，而不能證得。」', answer: 'O' },
+          { id: 32, type: 'boolean', category: '佛號釋義', question: '「釋迦」義為寂默，代表世尊之心寂然不動；「牟尼」義為能仁，代表世尊度化眾生之悲智願行。', answer: 'X' },
+          { id: 33, type: 'boolean', category: '中台四箴行', question: '對上以敬，去除我慢心；對下以慈，去除瞋恚心。對人以和，去除虛偽心；對事以真，去除粗暴心。', answer: 'X' },
+          { id: 34, type: 'boolean', category: '佛學教理', question: '佛經云：「有此則有彼，無此則無彼；此生則彼生，此滅則彼滅。」由於有苦的因，而招感生死輪迴等種種苦果。', answer: 'X' },
+          { id: 35, type: 'boolean', category: '佛學教理', question: '戒禁取見是指以錯誤知見判斷事物，卻認為自己的謬解最為優越。', answer: 'X' },
+          { id: 36, type: 'boolean', category: '佛學教理', question: '「五鈍使」，即貪、瞋、癡、慢、疑等五種煩惱，是由於於生生世世是長久薰染，以致成為習氣，不須下一番工夫就可轉化、去除。', answer: 'X' },
+          { id: 37, type: 'boolean', category: '八正道', question: '「正念」是八正道之首，修行最重要就是要有正念，以正念為前導，其餘的正道即能現前。', answer: 'X' },
+          { id: 38, type: 'boolean', category: '八正道', question: '「正業」是指在家修行，要從事不違背法律、道德標準的生計，也就是正當的職業。', answer: 'X' },
+          { id: 39, type: 'boolean', category: '戒律精神', question: '五戒為一切佛戒之基石，不論在家出家皆應遵守。', answer: 'O' },
+          { id: 40, type: 'boolean', category: '佛學教理', question: '轉法輪之輪有三義：一、運載義，謂佛法能運載眾生橫度煩惱流；二、摧碾義，謂佛法能摧毀眾生之無明、煩惱；三、圓滿義，成就法輪圓滿顯現於身。', answer: 'O' },
+          { id: 41, type: 'boolean', category: '禪宗祖師', question: '《六祖壇經》云：「何期自性，本自清淨！」無論行住坐臥，身口意三業皆能隨順本具清淨覺性而行，不起凡夫染污心，安住正念，方是常隨佛學之真實義。', answer: 'O' },
+          { id: 42, type: 'boolean', category: '佛學常識', question: '釋迦牟尼佛成道後，在鹿野苑轉四諦法門，首度五比丘，此時釋迦牟尼佛是佛寶，四諦是法寶，五比丘是僧寶，此為「化相三寶」。', answer: 'O' },
+          { id: 43, type: 'boolean', category: '佛學教理', question: '十二因緣之流轉門為世間之因果，還滅門為出世間之因果。', answer: 'O' },
+          { id: 44, type: 'boolean', category: '佛學教理', question: '若能以三諦之理教化眾生，令其圓悟一心，頓融萬法，即是最上乘的法施。', answer: 'O' },
+          { id: 45, type: 'boolean', category: '禪定修持', question: '止觀法門中之「數息觀」乃禪修之入門，所以無論靜坐或走路皆可修。', answer: 'X' },
+          { id: 46, type: 'boolean', category: '佛學教理', question: '四種涅槃中，最究竟的涅槃是性淨涅槃。', answer: 'O' },
+
+          // --- 選擇題 ---
+          { id: 101, type: 'choice', category: '佛教歷史', question: '舍利弗最初為馬勝比丘的______所攝受，最後皈依佛陀座下。', options: ['說法', '威儀', '莊嚴容貌', '慈悲'], answer: '威儀' },
+          { id: 102, type: 'choice', category: '名詞解釋', question: '「菩薩」是菩提薩埵的簡稱，意思是？', options: ['覺性', '覺悟', '自覺', '覺有情'], answer: '覺有情' },
+          { id: 103, type: 'choice', category: '聖號源流', question: '______過去無量劫早已成佛，號為「正法明如來」。', options: ['觀世音菩薩', '地藏菩薩', '文殊菩薩', '普賢菩薩'], answer: '觀世音菩薩' },
+          { id: 104, type: 'choice', category: '聖號源流', question: '下列有關文殊師利菩薩之介紹，何者為非？', options: ['文殊師利菩薩義譯為「妙吉祥」', '中國九華山為文殊菩薩示現之道場', '文殊菩薩為佛弟子之上首', '文殊菩薩大多手持金剛寶劍或蓮花'], answer: '中國九華山為文殊菩薩示現之道場' },
+          { id: 105, type: 'choice', category: '佛教儀制', question: '臥如弓須右脅而臥，名為？', options: ['吉祥臥', '獅子臥', '以上皆是', '以上皆非'], answer: '以上皆是' },
+          { id: 106, type: 'choice', category: '慈悲護生', question: '護念眾生而不食眾生肉的原因是？', options: ['一切眾生皆具佛性', '基於因緣果報', '一切眾生皆是吾等累劫親眷', '以上皆是'], answer: '以上皆是' },
+          { id: 107, type: 'choice', category: '經典名句', question: '《佛遺教經》云：「若勤精進，則事無難者，是故汝等，當勤______，譬如小水常流，則能穿石」。', options: ['精進', '忍辱', '禪定', '持戒'], answer: '精進' },
+          { id: 108, type: 'choice', category: '六度波羅蜜', question: '真正圓滿布施波羅蜜是做到______的布施。', options: ['財施', '法施', '無畏施', '三輪體空'], answer: '三輪體空' },
+          { id: 109, type: 'choice', category: '六度波羅蜜', question: '經云：「心不動故，應具足羼提波羅蜜」。羼提的義譯是？', options: ['持戒', '精進', '忍辱', '布施'], answer: '忍辱' },
+          { id: 110, type: 'choice', category: '禪定修持', question: '修習七周緣慈首，先要檢討反省自己修行不能得力，皆由業障所生，一切業障皆由「心」、「境」而來，「心」指自心，「境」即是指？', options: ['親', '冤', '中間人', '以上皆是'], answer: '以上皆是' },
+          { id: 111, type: 'choice', category: '禪定修持', question: '聲聞乘入道之初，為停止心中雜念，修五種觀法，以為對治，名為？', options: ['摩訶止觀', '五停心觀', '小止觀', '漸次止觀'], answer: '五停心觀' },
+          { id: 112, type: 'choice', category: '慈悲護生', question: '吃素是？', options: ['長養自己慈悲心', '尊重眾生的佛性', '學習佛陀的慈悲心及平等心', '以上皆是'], answer: '以上皆是' }
+        ];
+
+        function App() {
+            // 狀態管理
+            const [appState, setAppState] = useState('menu'); // menu, quiz, result, bank
+            const [filterType, setFilterType] = useState('all'); // choice, boolean
+            const [activeQuestions, setActiveQuestions] = useState([]);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [userAnswers, setUserAnswers] = useState({});
+
+            // 根據選擇的模式過濾題目
+            const startQuiz = (type) => {
+                // 特殊處理：題庫模式
+                if (type === 'all') {
+                    setAppState('bank');
+                    return;
+                }
+
+                setFilterType(type);
+                const filtered = INITIAL_QUESTIONS.filter(q => q.type === type);
+                
+                // 隨機洗牌題目
+                const shuffled = [...filtered].sort(() => Math.random() - 0.5);
+                
+                setActiveQuestions(shuffled);
+                setCurrentIndex(0);
+                setUserAnswers({});
+                setAppState('quiz');
+            };
+
+            // 處理使用者回答
+            const handleAnswer = (value) => {
+                if (userAnswers[activeQuestions[currentIndex].id]) return;
+
+                setUserAnswers(prev => ({
+                    ...prev,
+                    [activeQuestions[currentIndex].id]: value
+                }));
+            };
+
+            // 導航
+            const nextQuestion = () => {
+                if (currentIndex < activeQuestions.length - 1) {
+                    setCurrentIndex(prev => prev + 1);
+                } else {
+                    setAppState('result');
+                }
+            };
+
+            const prevQuestion = () => {
+                if (currentIndex > 0) {
+                    setCurrentIndex(prev => prev - 1);
+                }
+            };
+
+            // 重置
+            const resetQuiz = () => {
+                setAppState('menu');
+                setUserAnswers({});
+                setCurrentIndex(0);
+            };
+
+            // 計算分數
+            const calculateScore = () => {
+                let correct = 0;
+                let total = activeQuestions.length;
+                
+                activeQuestions.forEach(q => {
+                    if (userAnswers[q.id] === q.answer) {
+                        correct++;
+                    }
+                });
+                
+                return { correct, total };
+            };
+
+            // 格式化正確答案顯示（增加選項編號）
+            const formatCorrectAnswer = (question) => {
+                if (question.type === 'choice') {
+                const index = question.options.indexOf(question.answer);
+                if (index !== -1) {
+                    return `${index + 1}.${question.answer}`;
+                }
+                }
+                return question.answer;
+            };
+
+            // --- 畫面組件 ---
+
+            // 1. 選單畫面
+            const MenuScreen = () => (
+                <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8 animate-in fade-in zoom-in duration-300">
+                <div className="text-center space-y-2">
+                    <h1 className="text-4xl font-bold text-slate-800 flex items-center justify-center gap-3">
+                    <Icons.BookOpen className="w-10 h-10 text-blue-600" />
+                    自我練習系統
+                    </h1>
+                    <p className="text-slate-500">選擇一種模式開始學習！</p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl px-4">
+                    {[
+                    { id: 'boolean', title: '是非題', icon: '⭕', desc: '快速判斷觀念對錯' },
+                    { id: 'choice', title: '選擇題', icon: '✅', desc: '專注於單選題型' },
+                    { id: 'all', title: '題庫瀏覽', icon: '📚', desc: '列出所有題目與解析' },
+                    ].map((mode) => (
+                    <button
+                        key={mode.id}
+                        onClick={() => startQuiz(mode.id)}
+                        className="group relative flex flex-col items-center p-8 bg-white rounded-2xl shadow-sm hover:shadow-xl border-2 border-transparent hover:border-blue-500 transition-all duration-300"
+                    >
+                        <span className="text-5xl mb-4 group-hover:scale-110 transition-transform">{mode.icon}</span>
+                        <h3 className="text-xl font-bold text-slate-800">{mode.title}</h3>
+                        <p className="text-sm text-slate-400 mt-2">{mode.desc}</p>
+                    </button>
+                    ))}
+                </div>
+                </div>
+            );
+
+            // 2. 測驗進行畫面
+            const QuizScreen = () => {
+                const currentQ = activeQuestions[currentIndex];
+                const isAnswered = userAnswers[currentQ.id] !== undefined;
+                const isCorrect = isAnswered && userAnswers[currentQ.id] === currentQ.answer;
+
+                return (
+                <div className="max-w-3xl mx-auto w-full animate-in slide-in-from-right duration-300">
+                    {/* 進度條 */}
+                    <div className="mb-6 flex items-center justify-between text-sm font-medium text-slate-500">
+                    <span>題目 {currentIndex + 1} / {activeQuestions.length}</span>
+                    <div className="flex items-center gap-2">
+                        <span className={`px-2 py-1 rounded text-xs ${currentQ.type === 'choice' ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}`}>
+                        {currentQ.type === 'choice' ? '選擇題' : '是非題'}
+                        </span>
+                    </div>
+                    </div>
+                    <div className="w-full bg-slate-200 h-2 rounded-full mb-8 overflow-hidden">
+                    <div 
+                        className="bg-blue-600 h-full transition-all duration-500 ease-out"
+                        style={{ width: `${((currentIndex + 1) / activeQuestions.length) * 100}%` }}
+                    />
+                    </div>
+
+                    {/* 題目卡片 */}
+                    <div className="bg-white rounded-2xl shadow-lg p-6 md:p-10 mb-6 border border-slate-100">
+                    <h2 className="text-xl md:text-2xl font-bold text-slate-800 mb-8 leading-relaxed">
+                        {currentQ.question}
+                    </h2>
+
+                    {/* 答題區域 */}
+                    <div className="space-y-4">
+                        {currentQ.type === 'choice' ? (
+                        <div className="grid gap-3">
+                            {currentQ.options.map((option, idx) => {
+                            const isSelected = userAnswers[currentQ.id] === option;
+                            return (
+                                <button
+                                key={idx}
+                                onClick={() => handleAnswer(option)}
+                                disabled={isAnswered}
+                                className={`w-full text-left p-4 rounded-xl border-2 transition-all duration-200 flex items-center gap-3
+                                    ${isSelected
+                                    ? 'border-blue-500 bg-blue-50 text-blue-900 shadow-sm' 
+                                    : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-700'
+                                    }
+                                    ${isAnswered && !isSelected ? 'opacity-50' : ''}
+                                `}
+                                >
+                                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0
+                                    ${isSelected ? 'border-blue-500 bg-blue-500' : 'border-slate-300'}`}>
+                                    {isSelected && <div className="w-2.5 h-2.5 rounded-full bg-white" />}
+                                </div>
+                                <span>{idx + 1}. {option}</span>
+                                </button>
+                            );
+                            })}
+                        </div>
+                        ) : (
+                        // 是非題介面
+                        <div className="grid grid-cols-2 gap-6">
+                            {['O', 'X'].map((val) => {
+                            const isSelected = userAnswers[currentQ.id] === val;
+                            return (
+                                <button
+                                key={val}
+                                onClick={() => handleAnswer(val)}
+                                disabled={isAnswered}
+                                className={`flex flex-col items-center justify-center p-8 rounded-xl border-2 transition-all duration-200
+                                    ${isSelected
+                                    ? 'border-blue-500 bg-blue-50 text-blue-700' 
+                                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-400'
+                                    }
+                                    ${isAnswered && !isSelected ? 'opacity-50' : ''}
+                                `}
+                                >
+                                {val === 'O' ? <Icons.CheckCircle className="w-12 h-12 mb-2" /> : <Icons.XCircle className="w-12 h-12 mb-2" />}
+                                <span className="text-2xl font-bold">{val}</span>
+                                </button>
+                            );
+                            })}
+                        </div>
+                        )}
+                    </div>
+
+                    {/* 即時回饋區域 - 移除了解析文字 */}
+                    {isAnswered && (
+                        <div className={`mt-8 pt-6 border-t border-slate-100 animate-in fade-in slide-in-from-top-2`}>
+                        {isCorrect ? (
+                            // 答對顯示綠色
+                            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+                            <div className="flex items-center gap-2 font-bold text-green-700">
+                                <Icons.CheckCircle size={20} />
+                                <span>正確</span>
+                            </div>
+                            </div>
+                        ) : (
+                            // 答錯顯示紅色
+                            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                            <div className="flex items-center gap-2 font-bold text-red-600 mb-2">
+                                <Icons.XCircle size={20} />
+                                <span>錯誤</span>
+                            </div>
+                            <div className="text-red-800 font-medium">
+                                正確答案：{formatCorrectAnswer(currentQ)}
+                            </div>
+                            </div>
+                        )}
+                        </div>
+                    )}
+                    </div>
+
+                    {/* 控制按鈕 */}
+                    <div className="flex justify-between items-center pb-8">
+                    <button 
+                        onClick={prevQuestion}
+                        disabled={currentIndex === 0}
+                        className={`flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-colors
+                        ${currentIndex === 0 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100'}`}
+                    >
+                        <Icons.ChevronLeft size={20} /> 上一題
+                    </button>
+                    
+                    <button 
+                        onClick={nextQuestion}
+                        className="flex items-center gap-2 px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium shadow-lg hover:shadow-blue-500/30 transition-all"
+                    >
+                        {currentIndex === activeQuestions.length - 1 ? '交卷結算' : '下一題'}
+                        {currentIndex !== activeQuestions.length - 1 && <Icons.ChevronRight size={20} />}
+                    </button>
+                    </div>
+                </div>
+                );
+            };
+
+            // 3. 題庫瀏覽模式
+            const QuestionBankScreen = () => {
+                return (
+                <div className="max-w-4xl mx-auto w-full animate-in zoom-in duration-300">
+                    <div className="text-center mb-8">
+                    <h2 className="text-3xl font-bold text-slate-800 flex items-center justify-center gap-3">
+                        <Icons.List className="w-8 h-8 text-blue-600" />
+                        完整題庫瀏覽
+                    </h2>
+                    <p className="text-slate-500 mt-2">共 {INITIAL_QUESTIONS.length} 題</p>
+                    </div>
+
+                    <div className="space-y-4">
+                    {INITIAL_QUESTIONS.map((q, idx) => (
+                        <div key={q.id} className="bg-white rounded-xl p-6 shadow-sm border border-slate-200">
+                        <div className="flex gap-4">
+                            <span className="text-slate-400 font-mono text-lg font-bold">{idx + 1}.</span>
+                            <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                q.type === 'choice' ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'
+                                }`}>
+                                {q.type === 'choice' ? '選擇' : '是非'}
+                                </span>
+                            </div>
+                            
+                            <h3 className="text-lg font-medium text-slate-800 mb-3">{q.question}</h3>
+
+                            {q.type === 'choice' && (
+                                <div className="pl-4 mb-3 border-l-2 border-slate-100 space-y-1">
+                                {q.options.map((opt, i) => (
+                                    <div key={i} className={`text-sm ${opt === q.answer ? 'text-blue-600 font-bold' : 'text-slate-500'}`}>
+                                    {i + 1}. {opt}
+                                    </div>
+                                ))}
+                                </div>
+                            )}
+                            
+                            <div className="mt-3 p-3 bg-blue-50/50 rounded-lg border border-blue-100">
+                                <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-blue-500 bg-white px-2 py-0.5 rounded border border-blue-200">
+                                    正確答案：{formatCorrectAnswer(q)}
+                                </span>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
+                        </div>
+                    ))}
+                    </div>
+
+                    <div className="mt-10 flex justify-center pb-12">
+                    <button 
+                        onClick={resetQuiz}
+                        className="flex items-center gap-2 px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-medium shadow-lg transition-all"
+                    >
+                        <Icons.RefreshCcw size={20} /> 返回首頁
+                    </button>
+                    </div>
+                </div>
+                );
+            };
+
+            // 4. 結果畫面
+            const ResultScreen = () => {
+                const scores = calculateScore();
+
+                return (
+                <div className="max-w-4xl mx-auto w-full animate-in zoom-in duration-300">
+                    <div className="text-center mb-10">
+                    <div className="inline-flex items-center justify-center p-4 bg-green-100 rounded-full text-green-600 mb-4">
+                        <Icons.Trophy size={40} />
+                    </div>
+                    <h2 className="text-3xl font-bold text-slate-800 mb-2">練習完成！</h2>
+                    <p className="text-slate-500">
+                        總得分： 
+                        <span className="text-2xl font-bold text-blue-600 mx-1">
+                        {scores.correct}
+                        </span> 
+                        / {scores.total}
+                    </p>
+                    </div>
+
+                    <div className="space-y-6">
+                    {activeQuestions.map((q, idx) => {
+                        const isCorrect = userAnswers[q.id] === q.answer;
+                        const userAns = userAnswers[q.id];
+                        
+                        return (
+                        <div key={q.id} className={`bg-white rounded-xl p-6 border-l-4 shadow-sm ${
+                            isCorrect ? 'border-l-green-500' : 'border-l-red-500'
+                        }`}>
+                            <div className="flex gap-4">
+                            <span className="text-slate-400 font-mono text-lg">{idx + 1}.</span>
+                            <div className="flex-1">
+                                <h3 className="text-lg font-medium text-slate-800 mb-2">{q.question}</h3>
+                                
+                                <div className="flex items-center gap-4 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-slate-400">回答:</span>
+                                    {userAns ? (
+                                        <span className={`font-bold ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                                        {userAns}
+                                        </span>
+                                    ) : (
+                                        <span className="text-slate-400 italic">(未回答)</span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-slate-400">正解:</span>
+                                    <span className="font-bold text-slate-700">{formatCorrectAnswer(q)}</span>
+                                </div>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
+                        );
+                    })}
+                    </div>
+
+                    <div className="mt-10 flex justify-center pb-12">
+                    <button 
+                        onClick={resetQuiz}
+                        className="flex items-center gap-2 px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-medium shadow-lg transition-all"
+                    >
+                        <Icons.RefreshCcw size={20} /> 返回首頁
+                    </button>
+                    </div>
+                </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-blue-100">
+                <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+                    <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+                    <div className="flex items-center gap-2 font-bold text-xl text-slate-800 cursor-pointer" onClick={resetQuiz}>
+                        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                        Q
+                        </div>
+                        <span>QuizMaster</span>
+                    </div>
+                    {appState !== 'menu' && (
+                        <button 
+                        onClick={resetQuiz}
+                        className="text-sm font-medium text-slate-500 hover:text-red-500 transition-colors"
+                        >
+                        結束練習
+                        </button>
+                    )}
+                    </div>
+                </header>
+
+                <main className="max-w-5xl mx-auto px-4 py-8 md:py-12">
+                    {appState === 'menu' && <MenuScreen />}
+                    {appState === 'quiz' && <QuizScreen />}
+                    {appState === 'bank' && <QuestionBankScreen />}
+                    {appState === 'result' && <ResultScreen />}
+                </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
